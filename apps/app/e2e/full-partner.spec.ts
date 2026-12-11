@@ -1028,7 +1028,7 @@ test("42 two-tier: sub-partner's sale pays them 30% and the recruiter a 10% over
 // Payouts, payout slip, tax forms
 // ---------------------------------------------------------------------------------------------------------
 
-test("50 payouts: bank transfer is offered, Stripe onboarding is not (no Stripe Connect) and refuses", async ({
+test("50 payouts: payment by hand is offered, Stripe onboarding is not (no Stripe Connect) and refuses", async ({
   browser,
 }) => {
   const s = loadState();
@@ -1036,11 +1036,11 @@ test("50 payouts: bank transfer is offered, Stripe onboarding is not (no Stripe 
   const path = `/p/${s.slug}/portal/payouts`;
   await page.goto(path);
   await expect(page.getByText("Bank account (Stripe)")).toHaveCount(0);
-  await page.getByText("Bank transfer (arranged with the team)").click();
-  await page.getByRole("button", { name: "Use bank transfer" }).click();
+  await page.getByText("Paid by the team").click();
+  await page.getByRole("button", { name: "Save details" }).click();
   await expect(page.getByText("Payout method saved")).toBeVisible();
   await page.reload();
-  await expect(page.getByText("Bank transfer", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("By hand", { exact: true }).first()).toBeVisible();
   const ids = await actionIds(page, path);
   expect(ids.stripeOnboardingAction).toBeTruthy();
   const r = await callAction(page, path, ids.stripeOnboardingAction!, [s.slug]);

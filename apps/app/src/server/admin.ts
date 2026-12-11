@@ -1,4 +1,5 @@
 import {
+  apiKey,
   auditLog,
   billingConnection,
   clickDaily,
@@ -21,6 +22,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  like,
   lt,
   max,
   min,
@@ -101,6 +103,7 @@ export async function adminWorkspaces(only?: string) {
         n: count(),
         tracking: count(program.installVerifiedAt),
         domains: count(program.customDomainVerifiedAt),
+        unverified: sql<number>`count(*) filter (where ${program.siteVerifiedHost} is null)::int`,
       })
       .from(program)
       .where(one(program.workspaceId))
@@ -192,6 +195,8 @@ export async function adminWorkspaces(only?: string) {
         owner: o?.email ?? null,
         ownerName: o?.name ?? null,
         createdAt: w.createdAt,
+        suspendedAt: w.suspendedAt,
+        suspendedReason: w.suspendedReason,
         lastActive,
         plan,
         paying,
@@ -204,6 +209,7 @@ export async function adminWorkspaces(only?: string) {
         subscriptionId: w.billingSubscriptionId,
         programs: p?.n ?? 0,
         domains: p?.domains ?? 0,
+        unverified: p?.unverified ?? 0,
         providers: providers.get(w.id) ?? [],
         partners: prt.get(w.id)?.n ?? 0,
         clicks30: clk.get(w.id)?.n ?? 0,
@@ -227,6 +233,8 @@ export function attention(w: AdminWorkspace): { tone: "danger" | "warning" | "in
   else if (w.usageShare >= 0.8) out.push({ tone: "info", text: "Near the plan's revenue limit" });
   if (w.aiShare >= 1) out.push({ tone: "info", text: "AI allowance used up" });
   const age = Date.now() - w.createdAt.getTime();
+  if (age > 2 * DAY && w.unverified)
+    out.push({ tone: "info", text: "Website not verified, public pages hidden" });
   if (age > 3 * DAY && !w.steps.tracking) out.push({ tone: "warning", text: "Stuck before tracking" });
   return out;
 }
@@ -243,7 +251,7 @@ export async function adminPulse(rows: AdminWorkspace[]) {
     const d = new Date(now - (29 - i) * DAY).toISOString().slice(0, 10);
     return { day: d, signups: rows.filter((w) => w.createdAt.toISOString().slice(0, 10) === d).length };
   });
-  const [[users], [waiting], failedJobs, [hooks]] = await Promise.all([
+  const [[users], [waiting], failedJobs, [hooks], imported] = await Promise.all([
     db().select({ n: count() }).from(user),
     db()
       .select({ n: count() })
@@ -259,11 +267,20 @@ export async function adminPulse(rows: AdminWorkspace[]) {
       .select({ n: count() })
       .from(webhookDelivery)
       .where(and(eq(webhookDelivery.status, "failed"), gte(webhookDelivery.createdAt, new Date(now - DAY)))),
+    // workspaces that moved their partners in from another tool (Settings > Import)
+    db().selectDistinct({ ws: partner.workspaceId }).from(partner).where(eq(partner.source, "import")),
   ]);
   const paying = rows.filter((w) => w.paying);
+  const providerCounts = new Map<string, number>();
+  for (const w of rows) for (const p of w.providers) providerCounts.set(p, (providerCounts.get(p) ?? 0) + 1);
   return {
     mrr: paying.reduce((s, w) => s + w.mrr, 0),
     paying: paying.length,
+    yearly: paying.filter((w) => w.interval === "year").length,
+    /** annual run rate: yearly plans are a twelfth in MRR, so MRR x 12 covers both */
+    arr: paying.reduce((s, w) => s + w.mrr, 0) * 12,
+    providers: [...providerCounts].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n),
+    imported: new Set(imported.map((r) => r.ws)).size,
     atRisk: paying.filter((w) => w.status === "past_due").reduce((s, w) => s + w.mrr, 0),
     workspaces: rows.length,
     users: users?.n ?? 0,
@@ -281,7 +298,7 @@ export async function adminPulse(rows: AdminWorkspace[]) {
 export async function adminWorkspace(id: string) {
   const [w] = await adminWorkspaces(id);
   if (!w) notFound();
-  const [members, programs, events] = await Promise.all([
+  const [members, programs, events, mcp] = await Promise.all([
     db()
       .select({
         id: user.id,
@@ -305,6 +322,20 @@ export async function adminWorkspace(id: string) {
       .where(eq(auditLog.workspaceId, id))
       .orderBy(desc(auditLog.createdAt))
       .limit(25),
+    // keys made by the MCP sign-in (Claude, ChatGPT and other apps), newest first
+    db()
+      .select({
+        id: apiKey.id,
+        name: apiKey.name,
+        scopes: apiKey.scopes,
+        lastUsedAt: apiKey.lastUsedAt,
+        revokedAt: apiKey.revokedAt,
+        createdAt: apiKey.createdAt,
+      })
+      .from(apiKey)
+      .where(and(eq(apiKey.workspaceId, id), like(apiKey.prefix, "op_mcp_%")))
+      .orderBy(desc(apiKey.createdAt))
+      .limit(20),
   ]);
   const ids = programs.map((p) => p.id);
   const partnerCounts = ids.length
@@ -345,6 +376,7 @@ export async function adminWorkspace(id: string) {
       program: programs.find((p) => p.id === pt.programId)!,
     })),
     events,
+    mcp,
   };
 }
 

@@ -6,6 +6,7 @@ import { BarChart, DotChart } from "@/components/charts";
 import { PageHeader, Section, Stat } from "@/components/page";
 import { formatMoney } from "@/lib/money";
 import { adminPulse, adminWorkspacesCached, attention, requireAdmin } from "@/server/admin";
+import { providerName } from "@/server/admin-labels";
 
 export const metadata: Metadata = { title: "Admin" };
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     <>
       <PageHeader
         title="Overview"
-        description="Every workspace on Author Affiliate. Read-only: nothing here changes a customer's data."
+        description="Every workspace on Author Affiliate. Changes happen only on a workspace's own page, and each one goes in its history."
         actions={
           <>
             <span className="text-[13px] text-subtle">
@@ -90,6 +91,28 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           hint="Sum of sale amounts tracked this month, in each program's own currency treated as USD."
         />
       </div>
+      <Card className="mt-3 grid gap-4 p-5 text-[13px] sm:grid-cols-3">
+        <div>
+          <div className="text-muted">Annual run rate</div>
+          <div className="num mt-1 text-[18px] font-medium text-fg">{formatMoney(pulse.arr, "usd")}</div>
+          <div className="mt-0.5 text-xs text-subtle">
+            {pulse.yearly} of {pulse.paying} paying on a yearly plan
+          </div>
+        </div>
+        <div>
+          <div className="text-muted">Billing tools connected</div>
+          <div className="mt-1 text-fg">
+            {pulse.providers.length
+              ? pulse.providers.map((p) => `${providerName(p.name)} ${p.n}`).join(" · ")
+              : "None yet"}
+          </div>
+        </div>
+        <div>
+          <div className="text-muted">Moved in from another tool</div>
+          <div className="num mt-1 text-[18px] font-medium text-fg">{pulse.imported}</div>
+          <div className="mt-0.5 text-xs text-subtle">workspaces that used Settings &gt; Import</div>
+        </div>
+      </Card>
       <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <Card className="p-5">
           <h2 className="text-[14px] font-medium text-fg">Signups</h2>

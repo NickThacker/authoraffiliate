@@ -507,7 +507,7 @@ test.describe("settings", () => {
         .setInputFiles({ name: `${fmt}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv) });
       await expect(page.getByLabel("CSV contents")).not.toHaveValue("");
       await page.getByRole("button", { name: "Import" }).click();
-      await toast(page, "1 partners imported");
+      await toast(page, "1 partner imported");
       await expect(page.getByText(/Imported 1 and skipped 0/)).toBeVisible();
       // re-import is idempotent
       await page.getByRole("button", { name: "Import" }).click();
@@ -533,7 +533,7 @@ test.describe("settings", () => {
     });
     await expect(page.getByLabel("CSV contents")).not.toHaveValue("");
     await page.getByRole("button", { name: "Import" }).click();
-    await toast(page, "1 partners imported");
+    await toast(page, "1 partner imported");
     await ctx.close();
   });
 
@@ -701,13 +701,21 @@ test.describe("settings", () => {
     await page.goto(`${programUrl}/settings/integrations`);
     await page.getByLabel("PayPal client ID").fill("x");
     await page.getByLabel("PayPal secret").fill("y");
-    await page.getByRole("button", { name: "Save" }).nth(4).click();
+    await page
+      .locator("form")
+      .filter({ has: page.getByLabel("PayPal client ID") })
+      .getByRole("button", { name: "Save" })
+      .click();
     await toast(page, /invalid/i);
     // plausible-looking but fake: the app saves it without asking PayPal, then reports "connected"
     await page.reload();
     await page.getByLabel("PayPal client ID").fill("garbage-client-id");
     await page.getByLabel("PayPal secret").fill("garbage-secret");
-    await page.getByRole("button", { name: "Save" }).nth(4).click();
+    await page
+      .locator("form")
+      .filter({ has: page.getByLabel("PayPal client ID") })
+      .getByRole("button", { name: "Save" })
+      .click();
     await toast(page, /invalid|could not|rejected|failed|credentials/i);
     await ctx.close();
   });
@@ -717,19 +725,31 @@ test.describe("settings", () => {
     await page.goto(`${programUrl}/settings/integrations`);
     await page.getByLabel("Wise API token").fill("short");
     await page.getByLabel("Wise profile ID").fill("1");
-    await page.getByRole("button", { name: "Save" }).nth(5).click();
+    await page
+      .locator("form")
+      .filter({ has: page.getByLabel("Wise API token") })
+      .getByRole("button", { name: "Save" })
+      .click();
     await toast(page, /invalid/i);
     await page.reload();
     await page.getByLabel("Wise API token").fill("garbage-token-garbage");
     await page.getByLabel("Wise profile ID").fill("1");
     await page.getByLabel("Wise balance currency to pay from").fill("U$");
-    await page.getByRole("button", { name: "Save" }).nth(5).click();
+    await page
+      .locator("form")
+      .filter({ has: page.getByLabel("Wise API token") })
+      .getByRole("button", { name: "Save" })
+      .click();
     await toast(page, /invalid|currency/i);
     await page.reload();
     await page.getByLabel("Wise API token").fill("garbage-token-garbage");
     await page.getByLabel("Wise profile ID").fill("1");
     await page.getByLabel("Wise balance currency to pay from").fill("USD");
-    await page.getByRole("button", { name: "Save" }).nth(5).click();
+    await page
+      .locator("form")
+      .filter({ has: page.getByLabel("Wise API token") })
+      .getByRole("button", { name: "Save" })
+      .click();
     await toast(page, /invalid|could not|rejected|failed|token/i);
     await ctx.close();
   });
@@ -1033,7 +1053,10 @@ test.describe("team", () => {
 
     // the integrations page gives admins enabled PayPal/Wise Save buttons; they must work or be hidden
     await a.page.goto(`${programUrl}/settings/integrations`);
-    const save = a.page.getByRole("button", { name: "Save" }).nth(4);
+    const save = a.page
+      .locator("form")
+      .filter({ has: a.page.getByLabel("PayPal client ID") })
+      .getByRole("button", { name: "Save" });
     if (await save.isEnabled()) {
       await a.page.getByLabel("PayPal client ID").fill("x");
       await a.page.getByLabel("PayPal secret").fill("y");

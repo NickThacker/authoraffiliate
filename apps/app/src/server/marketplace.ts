@@ -1,6 +1,7 @@
 import { PROGRAM_CATEGORIES, type ProgramCategory, partner, program } from "@openpromoter/db";
-import { and, desc, eq, inArray, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, type SQL } from "drizzle-orm";
 import { db } from "./db";
+import { isHosted } from "./env";
 import { applyToProgram } from "./partners";
 
 export interface MarketplaceFilters {
@@ -8,8 +9,13 @@ export interface MarketplaceFilters {
   type?: string | null;
 }
 
-/** Only public programs whose founder opted in. Private and invite-only programs never show. */
-const listed = () => and(eq(program.listedInNetwork, true), eq(program.visibility, "public"));
+/** Only public programs whose founder opted in (and, on Cloud, proved their website). Private and invite-only never show. */
+const listed = () =>
+  and(
+    eq(program.listedInNetwork, true),
+    eq(program.visibility, "public"),
+    isHosted() ? and(isNotNull(program.siteVerifiedHost), isNull(program.hiddenAt)) : undefined,
+  );
 
 export const isCategory = (c: unknown): c is ProgramCategory =>
   typeof c === "string" && (PROGRAM_CATEGORIES as readonly string[]).includes(c);

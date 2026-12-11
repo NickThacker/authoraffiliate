@@ -25,6 +25,7 @@ import { applyToProgram, createLink } from "@/server/partners";
 import { programBase } from "@/server/program-base";
 import { clientIp, limit } from "@/server/ratelimit";
 import { programUrl } from "@/server/ref-link";
+import { siteVerified } from "@/server/site-verify";
 import { partnerOnboardingLink } from "@/server/stripe-service";
 
 export async function applyAction(slug: string, input: Record<string, string>) {
@@ -37,7 +38,7 @@ export async function applyAction(slug: string, input: Record<string, string>) {
     if (captchaFor(h) && !(await verifyCaptcha(input["cf-turnstile-response"], ip === "unknown" ? null : ip)))
       throw new Error("Please complete the check above the button and try again.");
     const [p] = await db().select().from(program).where(eq(program.slug, slug));
-    if (!p) throw new Error("Program not found");
+    if (!p || !siteVerified(p)) throw new Error("Program not found");
     const base = z
       .object({
         name: z.string().min(1).max(120),
@@ -124,12 +125,16 @@ export async function partnerLinkAction(
 
 export async function payoutMethodAction(
   slug: string,
-  input: { method: "paypal" | "wise" | "manual"; email?: string },
+  input: { method: "paypal" | "wise" | "manual"; email?: string; details?: string },
 ) {
   return safe(async () => {
     const ctx = await partnerCtx(slug);
     const v = z
-      .object({ method: z.enum(["paypal", "wise", "manual"]), email: z.email().optional() })
+      .object({
+        method: z.enum(["paypal", "wise", "manual"]),
+        email: z.email().optional(),
+        details: z.string().trim().max(500, "Keep payout details under 500 characters").optional(),
+      })
       .parse(input);
     if (v.method !== "manual" && !v.email) throw new Error("Enter the email for your account");
     if (v.method !== "manual") {
@@ -154,7 +159,8 @@ export async function payoutMethodAction(
           ? { paypalEmail: v.email }
           : v.method === "wise"
             ? { wiseEmail: v.email }
-            : {}),
+            : // may hold bank details, so it is stored encrypted like the tax id
+              { payoutDetailsEnc: v.details ? encrypt(v.details) : null }),
       })
       .where(eq(partner.id, ctx.partner.id));
     await audit(

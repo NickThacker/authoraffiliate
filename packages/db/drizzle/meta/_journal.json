@@ -176,6 +176,69 @@
       "when": 1794776263205,
       "tag": "0024_billing_interval",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795004853141,
+      "tag": "0025_partner_external_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795033614740,
+      "tag": "0026_referral_browser_lead",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1795036676303,
+      "tag": "0027_browser_confirmed_address_proven",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1795108019848,
+      "tag": "0028_program_hold_browser_leads",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796559754157,
+      "tag": "0029_partner_payout_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796560951127,
+      "tag": "0030_program_site_verified",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796586991453,
+      "tag": "0031_page_plans_logo",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796990892650,
+      "tag": "0032_tearful_mephisto",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796992136683,
+      "tag": "0033_flawless_zombie",
+      "breakpoints": true
     }
   ]
 }

@@ -142,10 +142,7 @@ export function AdminShell({
                 <span aria-hidden className="size-1 shrink-0 rounded-full bg-border-strong" />
                 <span className="truncate font-medium text-fg">{current?.[1] ?? "Admin"}</span>
               </nav>
-              <span className="ml-auto rounded-[4px] bg-neutral-soft px-1.5 py-0.5 text-[12px] text-neutral">
-                Read-only
-              </span>
-              <Link href="/app" className="text-[13px] text-muted hover:text-fg lg:hidden">
+              <Link href="/app" className="ml-auto text-[13px] text-muted hover:text-fg lg:hidden">
                 Back to app
               </Link>
             </div>

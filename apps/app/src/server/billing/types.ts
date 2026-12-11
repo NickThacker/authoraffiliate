@@ -1,4 +1,4 @@
-export type Provider = "stripe" | "paddle" | "lemonsqueezy" | "polar" | "chargebee" | "api";
+export type Provider = "stripe" | "paddle" | "lemonsqueezy" | "polar" | "chargebee" | "dodo" | "api";
 
 export interface Attribution {
   clientReferenceId?: string | null;
@@ -34,6 +34,8 @@ export type BillingEvent =
       subscriptionId: string | null;
       /** paid amount excluding tax, minor units */
       amount: number;
+      /** What the customer paid with tax, when the provider's partial refunds include tax (Dodo). */
+      charged?: number;
       currency: string;
       /** The same sale in the merchant's own currency, when the provider reports it (Paddle, Lemon Squeezy). */
       base?: { currency: string; amount: number } | null;

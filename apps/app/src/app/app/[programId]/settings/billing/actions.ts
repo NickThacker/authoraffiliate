@@ -1,8 +1,8 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { z } from "zod";
-import { checkoutUrl, portalUrl, setBillingRegion } from "@/server/billing-plans";
+import { checkoutUrl, portalUrl, referralFromCookie, setBillingRegion } from "@/server/billing-plans";
 import { actionCtx, safe } from "@/server/context";
 import { outsideIndia } from "@/server/gst";
 
@@ -16,6 +16,7 @@ export async function choosePlanAction(programId: string, plan: string, interval
       `/app/${programId}/settings/billing`,
       outsideIndia((await headers()).get("cf-ipcountry")),
       z.enum(["month", "year"]).parse(interval),
+      referralFromCookie((await cookies()).get("op_ref")?.value),
     );
   });
 }

@@ -45,14 +45,19 @@ export function inviteTemplate(prog: Program, who: { name: string; source: strin
       : prog.commissionDuration === "months"
         ? `for ${prog.commissionMonths} months`
         : "on their first purchase";
+  // a one-time commission is the first payment only, never "every payment"
+  const what =
+    prog.commissionDuration === "once"
+      ? "of each referred customer's first payment"
+      : `of what every customer you refer pays, ${span}`;
   const subject =
     who.source === "customer"
       ? `${first}, want to earn from recommending ${prog.name}?`
       : `Partnership idea: ${prog.name} x you`;
   const body =
     who.source === "customer"
-      ? `Hi ${first},\n\nYou've been with ${prog.name} for a while, and customers like you are the reason it grows. We just opened a partner program: you earn ${rate} of what every customer you refer pays, ${span}.\n\nIt takes a minute to join and you get your own link right away.\n\nThanks for being a customer,\nThe ${prog.name} team`
-      : `Hi ${first},\n\n${who.reason}\n\nWe run ${prog.name} and think your audience would find it useful. Our partner program pays ${rate} of every payment from people you refer, ${span}. We'll also give you ready-made posts and copy.\n\nWould you like to try it?\n\nBest,\nThe ${prog.name} team`;
+      ? `Hi ${first},\n\nYou've been with ${prog.name} for a while, and customers like you are the reason it grows. We just opened a partner program: you earn ${rate} ${what}.\n\nIt takes a minute to join and you get your own link right away.\n\nThanks for being a customer,\nThe ${prog.name} team`
+      : `Hi ${first},\n\n${who.reason}\n\nWe run ${prog.name} and think your audience would find it useful. Our partner program pays ${rate} ${what}. We'll also give you ready-made posts and copy.\n\nWould you like to try it?\n\nBest,\nThe ${prog.name} team`;
   return { subject, body };
 }
 

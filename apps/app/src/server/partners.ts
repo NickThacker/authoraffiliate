@@ -24,6 +24,7 @@ import { enqueue } from "./jobs";
 import { followOverrides } from "./ledger";
 import { limit } from "./ratelimit";
 import { programUrl } from "./ref-link";
+import { siteVerified } from "./site-verify";
 
 type Program = typeof program.$inferSelect;
 type Partner = typeof partner.$inferSelect;
@@ -179,6 +180,13 @@ export async function applyToProgram(
 ): Promise<{ partner: Partner; autoApproved: boolean; reason: string }> {
   // the public demo program is a showcase: nobody joins it for real
   if (demoOn() && prog.slug === DEMO_SLUG) throw new Error(DEMO_READ_ONLY);
+  // on Cloud nobody joins (or gets an invite email for) a program whose website isn't proven yet
+  if (!siteVerified(prog))
+    throw new Error(
+      prog.hiddenAt
+        ? "This program is closed to new partners for now. Write to partners@authoraffiliate.com"
+        : "Verify your website first. Settings > Portal & domain shows how.",
+    );
   const email = input.email.trim().toLowerCase();
   const [existing] = await db()
     .select()

@@ -8,16 +8,19 @@ import {
   program,
   prospect,
   referral,
+  user,
   workspace,
 } from "@openpromoter/db";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { createCode, createId, slugify } from "@/lib/id";
+import { programSite, siteHost } from "@/lib/site";
 import { RESERVED_SUBDOMAINS } from "@/lib/subdomain";
 import { fetchSite } from "./ai/brand";
 import { designProgram, type ProgramDesign } from "./ai/designer";
 import { type Actor, audit } from "./audit";
 import { db } from "./db";
 import { enqueue } from "./jobs";
+import { verifiedInWorkspace } from "./site-verify";
 
 async function uniqueSlug(table: typeof program | typeof workspace, base: string) {
   let slug = slugify(base).slice(0, 48).replace(/-+$/, "") || "program";
@@ -78,13 +81,51 @@ export async function moveProgramToOwnWorkspace(prog: typeof program.$inferSelec
   return wsId;
 }
 
+/** WORKSPACE_CREATORS, lower-cased; empty means anyone who signs up may create a workspace. */
+export const workspaceCreators = () =>
+  (process.env.WORKSPACE_CREATORS ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+
+/**
+ * Whether this account may start a new workspace on this server. A listed address counts only once a
+ * password reset proved it: sign-up doesn't verify email, and anyone can ask for a verification link to be
+ * sent to an address they registered first, so emailVerified alone doesn't prove the owner.
+ */
+export function canCreateWorkspace(email: string, addressProven: boolean): boolean {
+  const allowed = workspaceCreators();
+  return allowed.length === 0 || (addressProven && allowed.includes(email.trim().toLowerCase()));
+}
+
 /** Step 1: one URL in, a branded workspace + program out. */
 export async function createProgramFromUrl(
   userId: string,
   websiteUrl: string,
   opts: { workspaceId?: string; name?: string } = {},
 ) {
-  const site = await fetchSite(websiteUrl);
+  if (!opts.workspaceId) {
+    const [u] = await db()
+      .select({ email: user.email, verified: user.addressProvenAt })
+      .from(user)
+      .where(eq(user.id, userId));
+    if (!u || !canCreateWorkspace(u.email, !!u.verified))
+      throw new Error(
+        "This server only lets its owner create programs. Ask them to invite you to their team.",
+      );
+    // someone whose workspace was put on hold doesn't start a fresh one around it
+    const [held] = await db()
+      .select({ id: workspace.id })
+      .from(member)
+      .innerJoin(workspace, eq(workspace.id, member.workspaceId))
+      .where(and(eq(member.userId, userId), eq(member.role, "owner"), isNotNull(workspace.suspendedAt)))
+      .limit(1);
+    if (held) throw new Error("Your workspace is on hold. Write to partners@authoraffiliate.com");
+  }
+  const site = await fetchSite(programSite(websiteUrl));
+  // checked again after redirects: a site that forwards to a big brand is that brand
+  const url = programSite(site.url);
+  const host = siteHost(url);
   const name = opts.name?.trim() || site.name;
   const wsId = opts.workspaceId ?? (await createWorkspace(userId, name));
   const [p] = await db()
@@ -94,7 +135,9 @@ export async function createProgramFromUrl(
       workspaceId: wsId,
       name,
       slug: await uniqueSlug(program, name),
-      websiteUrl: site.url,
+      websiteUrl: url,
+      // a second program for a site this workspace already proved needs no new proof
+      siteVerifiedHost: (await verifiedInWorkspace(wsId, host)) ? host : null,
       brand: {
         color: site.color,
         logoUrl: site.logoUrl,
@@ -120,7 +163,7 @@ export async function createProgramFromUrl(
     { type: "user", id: userId },
     "program.create",
     { type: "program", id: p!.id },
-    { websiteUrl: site.url },
+    { websiteUrl: url },
   );
   await enqueue("content.generate", { programId: p!.id });
   return p!;

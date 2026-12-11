@@ -1,7 +1,9 @@
-import { commission, member, program, user, workspace } from "@openpromoter/db";
+import { commission, kvStore, member, program, user, workspace } from "@openpromoter/db";
 import { and, eq, gte, lt, ne, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import { PRODUCT } from "@/lib/config";
+import { DEMO } from "@/lib/demo-accounts";
+import { formatMoney } from "@/lib/money";
 import { type BillingInterval, lookupKey, PLANS, type PlanId, planById } from "@/lib/plans";
 import { audit, SYSTEM } from "./audit";
 import { stripeClient } from "./billing/stripe";
@@ -79,6 +81,25 @@ export async function planStatus(workspaceId: string) {
   };
 }
 
+/** Metadata keys the attribution reader already knows (op_click, op_visitor); copied onto every invoice. */
+const refMeta = (r: { click?: string; visitor?: string }) => ({
+  ...(r.click ? { op_click: r.click } : {}),
+  ...(r.visitor ? { op_visitor: r.visitor } : {}),
+});
+
+/** Reads the op_ref cookie op.js writes on .openpromoter.com. Only well-formed ids pass into Stripe metadata. */
+export function referralFromCookie(raw: string | undefined) {
+  try {
+    const v = JSON.parse(decodeURIComponent(raw ?? "")) as { c?: unknown; v?: unknown };
+    return {
+      click: typeof v.c === "string" && /^clk_[\w-]{4,64}$/.test(v.c) ? v.c : undefined,
+      visitor: typeof v.v === "string" && /^vis_[\w-]{4,64}$/.test(v.v) ? v.v : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
+
 export async function checkoutUrl(
   workspaceId: string,
   planId: PlanId,
@@ -87,6 +108,8 @@ export async function checkoutUrl(
   /** the visitor is outside India (Cloudflare): no location question, billed abroad */
   outside = false,
   interval: BillingInterval = "month",
+  /** The partner click behind this signup (op_ref cookie), so our own program is paid on the plan. */
+  referral: { click?: string; visitor?: string } = {},
 ) {
   if (!env.PLATFORM_STRIPE_SECRET_KEY)
     throw new Error("Billing isn't configured (PLATFORM_STRIPE_SECRET_KEY)");
@@ -131,6 +154,8 @@ export async function checkoutUrl(
         }
       : {}),
     client_reference_id: workspaceId,
+    // the partner click rides on the session too, so checkout.session.completed attributes as well as invoices
+    ...(Object.keys(refMeta(referral)).length ? { metadata: refMeta(referral) } : {}),
     // The Stripe account is shared with other DevDiggers products: name this checkout without changing theirs.
     // Receipts and the terms line still show the legal seller, DevDiggers Technologies.
     branding_settings: {
@@ -143,7 +168,7 @@ export async function checkoutUrl(
     },
     // no trial: the Free plan already has every feature, so a paid plan is charged the day it is chosen
     subscription_data: {
-      metadata: { workspace_id: workspaceId, plan: planId },
+      metadata: { workspace_id: workspaceId, plan: planId, ...refMeta(referral) },
       ...(tax.length ? { default_tax_rates: tax } : {}),
     },
     success_url: `${env.APP_URL}${returnPath}?billing=success`,
@@ -234,12 +259,18 @@ export async function applyPlanSubscription(sub: Stripe.Subscription) {
   return true;
 }
 
+type OwnerMail = {
+  subject: string;
+  title: string;
+  paragraphs: string[];
+  cta: { label: string; href: string };
+};
+
 /**
- * Mail to the workspace owners when a payment fails or a paid plan ends. Stripe's own mails come from the
- * shared DevDiggers account, so these carry the OpenPromoter name and link to Plan & billing.
- * Logged, not thrown: a mail problem must not undo the plan change.
+ * Mail to the workspace owners. Stripe's own mails come from the shared DevDiggers account, so these carry
+ * the OpenPromoter name and link to Plan & billing. Logged, not thrown: a mail problem must not undo anything.
  */
-async function tellOwners(workspaceId: string, kind: "failed" | "ended" | "unpaid", plan: string) {
+async function mailOwners(workspaceId: string, build: (billingHref: string) => OwnerMail) {
   try {
     const owners = await db()
       .select({ email: user.email })
@@ -251,32 +282,7 @@ async function tellOwners(workspaceId: string, kind: "failed" | "ended" | "unpai
       .from(program)
       .where(eq(program.workspaceId, workspaceId))
       .limit(1);
-    const href = prog ? `${env.APP_URL}/app/${prog.id}/settings/billing` : `${env.APP_URL}/app`;
-    const kept =
-      "Nothing was deleted. Your partners, links, commissions and payouts are all kept, and tracking keeps working.";
-    const mail =
-      kind === "failed"
-        ? {
-            subject: `Your ${PRODUCT.name} payment didn't go through`,
-            title: "Your payment didn't go through",
-            paragraphs: [
-              `We couldn't charge your card for the ${plan} plan. Stripe will try again over the next two weeks.`,
-              "Update your card to keep the plan. Everything keeps working in the meantime.",
-            ],
-            cta: { label: "Update card", href },
-          }
-        : {
-            subject: `Your ${PRODUCT.name} ${plan} plan has ended`,
-            title: `Your ${plan} plan has ended`,
-            paragraphs: [
-              kind === "unpaid"
-                ? "We couldn't charge your card after several tries. You're on the Free plan now."
-                : "You're on the Free plan now.",
-              kept,
-              "Free covers up to $1k a month in partner revenue and shows the Author Affiliate badge on your portal. Choose a plan again any time.",
-            ],
-            cta: { label: "Choose a plan", href },
-          };
+    const mail = build(prog ? `${env.APP_URL}/app/${prog.id}/settings/billing` : `${env.APP_URL}/app`);
     for (const o of owners)
       await sendNotice(o.email, mail.subject, {
         brandName: PRODUCT.name,
@@ -286,7 +292,88 @@ async function tellOwners(workspaceId: string, kind: "failed" | "ended" | "unpai
         cta: mail.cta,
       });
   } catch (e) {
-    console.error(`[billing] ${kind} mail for ${workspaceId}: ${(e as Error).message}`);
+    console.error(`[billing] mail "${build("").subject}" for ${workspaceId}: ${(e as Error).message}`);
+  }
+}
+
+/** When a payment fails or a paid plan ends. */
+async function tellOwners(workspaceId: string, kind: "failed" | "ended" | "unpaid", plan: string) {
+  const kept =
+    "Nothing was deleted. Your partners, links, commissions and payouts are all kept, and tracking keeps working.";
+  await mailOwners(workspaceId, (href) =>
+    kind === "failed"
+      ? {
+          subject: `Your ${PRODUCT.name} payment didn't go through`,
+          title: "Your payment didn't go through",
+          paragraphs: [
+            `We couldn't charge your card for the ${plan} plan. Stripe will try again over the next two weeks.`,
+            "Update your card to keep the plan. Everything keeps working in the meantime.",
+          ],
+          cta: { label: "Update card", href },
+        }
+      : {
+          subject: `Your ${PRODUCT.name} ${plan} plan has ended`,
+          title: `Your ${plan} plan has ended`,
+          paragraphs: [
+            kind === "unpaid"
+              ? "We couldn't charge your card after several tries. You're on the Free plan now."
+              : "You're on the Free plan now.",
+            kept,
+            "Free covers up to $1k a month in partner revenue and shows the Author Affiliate badge on your portal. Choose a plan again any time.",
+          ],
+          cta: { label: "Choose a plan", href },
+        },
+  );
+}
+
+/** Which notice a month's usage calls for: 80 when close to the limit, 100 once past it. */
+export const usageLevel = (usage: number, limit: number) =>
+  usage > limit ? 100 : usage >= limit * 0.8 ? 80 : 0;
+
+/**
+ * Cloud: tells owners once a month when partner revenue reaches 80% of their plan's limit, and again when
+ * it passes it. Run by the worker; what was sent is kept per workspace and month in the kv table.
+ */
+export async function warnUsage() {
+  if (!isHosted()) return;
+  const month = new Date().toISOString().slice(0, 7);
+  const usd = (n: number) => formatMoney(Math.round(n), "usd", { whole: true });
+  // ponytail: one usage query per workspace, fine for hundreds; batch it into one grouped query past that
+  for (const ws of await db().select({ id: workspace.id, plan: workspace.plan }).from(workspace)) {
+    const plan = planById(ws.plan);
+    const next = PLANS[PLANS.findIndex((p) => p.id === plan.id) + 1];
+    if (!next) continue; // the top plan has nowhere to go, sales handles it
+    const [demo] = await db()
+      .select({ id: program.id })
+      .from(program)
+      .where(and(eq(program.workspaceId, ws.id), eq(program.slug, DEMO.slug)));
+    if (demo) continue; // the public demo's sample revenue is far over Free on purpose
+    const usage = await monthlyUsage(ws.id);
+    const level = usageLevel(usage, plan.revenueLimit);
+    if (!level) continue;
+    const key = `usage:${ws.id}:${month}`;
+    const [seen] = await db().select().from(kvStore).where(eq(kvStore.key, key));
+    if (Number(seen?.value.level ?? 0) >= level) continue;
+    await db()
+      .insert(kvStore)
+      .values({ key, value: { level } })
+      .onConflictDoUpdate({ target: kvStore.key, set: { value: { level } } });
+    const limit = usd(plan.revenueLimit);
+    await mailOwners(ws.id, (href) => ({
+      subject:
+        level === 100
+          ? `You've passed your ${PRODUCT.name} ${plan.name} plan's limit`
+          : `You're close to your ${PRODUCT.name} ${plan.name} plan's limit`,
+      title: level === 100 ? "You've passed your plan's limit" : "You're close to your plan's limit",
+      paragraphs: [
+        level === 100
+          ? `Partners brought in ${usd(usage)} this month. The ${plan.name} plan covers up to ${limit} a month.`
+          : `Partners brought in ${usd(usage)} this month. That's ${Math.floor((usage / plan.revenueLimit) * 100)}% of the ${limit} the ${plan.name} plan covers.`,
+        "Nothing stops if you go over. Tracking, your partner portal and payouts keep working.",
+        `If you stay over for ${OVER_MONTHS} full months in a row, we'll ask you to choose a bigger plan. ${next.name} covers up to ${usd(next.revenueLimit)} a month.`,
+      ],
+      cta: { label: "See plans", href },
+    }));
   }
 }
 

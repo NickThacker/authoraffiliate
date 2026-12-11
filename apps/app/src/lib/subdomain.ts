@@ -4,15 +4,18 @@
  * there first). No server imports: proxy.ts uses this too.
  */
 
+import { BRANDS } from "./site";
+
 /** Names a program can never take as its subdomain: our own hosts and the obvious impersonation bait. */
-export const RESERVED_SUBDOMAINS = new Set(
-  (
+export const RESERVED_SUBDOMAINS = new Set([
+  ...(
     "www app api admin dashboard docs doc help support status blog mail email smtp imap pop mx ns ns1 ns2 " +
     "ftp cdn static assets img images media files auth login signup account accounts billing pay payments " +
     "checkout secure security domains proxy-fallback mta-sts autodiscover autoconfig dev staging test demo " +
     "partners partner affiliates affiliate portal go link links r p openpromoter"
   ).split(" "),
-);
+  ...BRANDS,
+]);
 
 const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 

@@ -4,6 +4,7 @@ import { Banknote, FileText } from "@openpromoter/ui/icons";
 import { and, desc, eq } from "drizzle-orm";
 import { BrandIcon } from "@/components/brand";
 import { PageHeader } from "@/components/page";
+import { decrypt } from "@/lib/crypto";
 import { formatMoney } from "@/lib/money";
 import { partnerCtx } from "@/server/context";
 import { db } from "@/server/db";
@@ -69,6 +70,7 @@ export default async function PortalPayouts({
           current={pt.payoutMethod}
           paypal={pt.paypalEmail}
           wise={pt.wiseEmail}
+          details={pt.payoutDetailsEnc ? decrypt(pt.payoutDetailsEnc) : null}
           stripeReady={pt.stripePayoutsEnabled}
           stripeStarted={!!pt.stripeAccountId}
           min={m(p.minPayout)}

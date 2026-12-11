@@ -1,14 +1,27 @@
 "use client";
 
-import { Button, Card, CardHeader, Field, Input, InputAdornment, Select, Textarea } from "@openpromoter/ui";
+import {
+  Button,
+  Card,
+  CardHeader,
+  Field,
+  Input,
+  InputAdornment,
+  Select,
+  Switch,
+  Textarea,
+} from "@openpromoter/ui";
 import { Plus, Sparkles, Trash2 } from "@openpromoter/ui/icons";
 import { useState } from "react";
 import { SettingsCard } from "@/components/page";
 import { useAction } from "@/components/use-action";
 import {
   deleteGroupAction,
+  deletePagePlanAction,
   deleteProductRateAction,
+  onlyListedProductsAction,
   saveGroupAction,
+  savePagePlanAction,
   saveProductRateAction,
   updateProgramAction,
 } from "../settings-actions";
@@ -309,19 +322,35 @@ export function ProgramForm({
         </SettingsCard>
         <SettingsCard
           title="Fraud"
-          description="Commissions from referrals or partners at or above this risk score are held automatically."
+          description="Hold risky commissions for your review before they can be paid."
         >
-          <Field label="Auto-hold at risk score" htmlFor="fraudHoldScore">
-            <Input
-              id="fraudHoldScore"
-              name="fraudHoldScore"
-              type="number"
-              min={10}
-              max={100}
-              defaultValue={p.fraudHoldScore}
-              className="num w-32"
-            />
-          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label="Auto-hold at risk score"
+              htmlFor="fraudHoldScore"
+              hint="Commissions from referrals or partners at or above this score are held."
+            >
+              <Input
+                id="fraudHoldScore"
+                name="fraudHoldScore"
+                type="number"
+                min={10}
+                max={100}
+                defaultValue={p.fraudHoldScore}
+                className="num w-32"
+              />
+            </Field>
+            <Field
+              label="Signups reported by the browser script"
+              htmlFor="holdBrowserLeads"
+              hint="The browser script can't prove a visitor owns the email they enter. Holding sends these sales to review until you approve one or a checkout carries the partner's click."
+            >
+              <Select id="holdBrowserLeads" name="holdBrowserLeads" defaultValue={p.holdBrowserLeads}>
+                <option value="off">Trust them like other referrals</option>
+                <option value="on">Hold their sales for review</option>
+              </Select>
+            </Field>
+          </div>
         </SettingsCard>
         <SettingsCard
           title="Terms"
@@ -378,7 +407,8 @@ export function TiersCard({
               id: g.id,
               name: String(f.get("name")),
               rate: String(f.get("rate")),
-              promoteAt: String(f.get("promoteAt")),
+              // the start tier's field is disabled, and a disabled field isn't submitted
+              promoteAt: String(f.get("promoteAt") ?? ""),
             }),
           "Tier saved",
           () => setAdding(false),
@@ -548,14 +578,17 @@ export function ProductRatesCard({
   currency,
   rates,
   prices,
+  onlyListed,
 }: {
   programId: string;
   canWrite: boolean;
   currency: string;
   rates: R[];
   prices: { id: string; label: string }[];
+  onlyListed: boolean;
 }) {
   const [adding, setAdding] = useState(false);
+  const { run } = useAction();
   const free = prices.filter((x) => !rates.some((r) => r.id === x.id));
   const row = { programId, canWrite, currency, free };
   return (
@@ -578,6 +611,148 @@ export function ProductRatesCard({
       {!rates.length && !adding ? (
         <p className="border-t border-border px-5 py-3 text-[13px] text-muted">
           Every product earns the program rate.
+        </p>
+      ) : null}
+      {rates.length ? (
+        <label className="flex items-center gap-3 border-t border-border px-5 py-3 text-[13px]">
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium text-fg">Pay only on the products listed here</span>
+            <span className="block text-muted">
+              Use this when your billing account also sells other products. Other payments earn nothing.
+            </span>
+          </span>
+          <Switch
+            checked={onlyListed}
+            disabled={!canWrite}
+            onCheckedChange={(v) => run(() => onlyListedProductsAction(programId, v))}
+            aria-label="Pay only on the products listed here"
+          />
+        </label>
+      ) : null}
+    </Card>
+  );
+}
+
+type PlanRow = { id: string; label: string; price: string; interval: string };
+
+function PagePlanRow({
+  programId,
+  canWrite,
+  currency,
+  r,
+  onDone,
+}: {
+  programId: string;
+  canWrite: boolean;
+  currency: string;
+  r: Partial<PlanRow>;
+  /** Set on the new row: closes it. */
+  onDone?: () => void;
+}) {
+  const { pending, run } = useAction();
+  const isNew = !r.id;
+  const key = r.id ?? "new";
+  return (
+    <form
+      className="grid grid-cols-2 items-end gap-3 border-t border-border px-5 py-3 sm:grid-cols-[1fr_130px_130px_auto]"
+      action={(f) =>
+        run(
+          () =>
+            savePagePlanAction(programId, {
+              id: r.id,
+              label: String(f.get("label")),
+              price: String(f.get("price")),
+              interval: String(f.get("interval")),
+            }),
+          "Price saved",
+          onDone,
+        )
+      }
+    >
+      <Field label="Name" htmlFor={`pp-l-${key}`} className="col-span-2 sm:col-span-1">
+        <Input
+          id={`pp-l-${key}`}
+          name="label"
+          defaultValue={r.label}
+          placeholder="Pro"
+          required
+          maxLength={40}
+          disabled={!canWrite}
+        />
+      </Field>
+      <Field label={`Price (${currency.toUpperCase()})`} htmlFor={`pp-p-${key}`}>
+        <Input
+          id={`pp-p-${key}`}
+          name="price"
+          defaultValue={r.price}
+          placeholder="29.99"
+          required
+          inputMode="decimal"
+          disabled={!canWrite}
+          className="num"
+        />
+      </Field>
+      <Field label="Billing" htmlFor={`pp-i-${key}`}>
+        <Select id={`pp-i-${key}`} name="interval" defaultValue={r.interval ?? "month"} disabled={!canWrite}>
+          <option value="once">One payment</option>
+          <option value="month">Monthly</option>
+          <option value="year">Yearly</option>
+        </Select>
+      </Field>
+      {canWrite ? (
+        <div className="flex gap-1">
+          <Button type="submit" variant="primary" loading={pending}>
+            {isNew ? "Add" : "Save"}
+          </Button>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label={isNew ? "Cancel" : "Remove price"}
+            onClick={() => (isNew ? onDone?.() : run(() => deletePagePlanAction(programId, r.id!)))}
+          >
+            <Trash2 />
+          </Button>
+        </div>
+      ) : null}
+    </form>
+  );
+}
+
+/** The prices partners see on the public program page. Its examples and calculator use them. */
+export function PagePlansCard({
+  programId,
+  canWrite,
+  currency,
+  plans,
+}: {
+  programId: string;
+  canWrite: boolean;
+  currency: string;
+  plans: PlanRow[];
+}) {
+  const [adding, setAdding] = useState(false);
+  const row = { programId, canWrite, currency };
+  return (
+    <Card>
+      <CardHeader
+        title="Prices on your program page"
+        description="Partners see their earnings worked out from these prices. Enter each price before tax, since commission leaves tax out."
+        action={
+          canWrite ? (
+            <Button size="sm" onClick={() => setAdding(true)} disabled={adding || plans.length >= 4}>
+              <Plus /> Add price
+            </Button>
+          ) : null
+        }
+      />
+      {plans.map((r) => (
+        <PagePlanRow key={`${r.id}:${r.label}:${r.price}:${r.interval}`} {...row} r={r} />
+      ))}
+      {adding ? <PagePlanRow {...row} r={{}} onDone={() => setAdding(false)} /> : null}
+      {!plans.length && !adding ? (
+        <p className="border-t border-border px-5 py-3 text-[13px] text-muted">
+          No prices yet. The page shows a $100 example instead.
         </p>
       ) : null}
     </Card>

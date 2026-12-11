@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, Card, CardBody, CardHeader, cn, Input } from "@openpromoter/ui";
+import { Badge, Button, Card, CardBody, CardHeader, cn, Field, Input, Textarea } from "@openpromoter/ui";
 import { Bank, CheckCircle2 } from "@openpromoter/ui/icons";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -12,19 +12,19 @@ const LABEL: Record<string, string> = {
   stripe: "Bank account (Stripe)",
   paypal: "PayPal",
   wise: "Wise",
-  manual: "Bank transfer (arranged with the team)",
+  manual: "Paid by the team",
 };
 const SHORT: Record<string, string> = {
   stripe: "Stripe",
   paypal: "PayPal",
   wise: "Wise",
-  manual: "Bank transfer",
+  manual: "By hand",
 };
 const HINT: Record<string, string> = {
   stripe: "To your bank through Stripe. Stripe also collects your tax form.",
   paypal: "To your PayPal email",
   wise: "To your Wise account",
-  manual: "The team pays you by invoice",
+  manual: "Bank transfer, PayPal or UPI sent by hand",
 };
 
 export function PayoutMethod({
@@ -33,6 +33,7 @@ export function PayoutMethod({
   current,
   paypal,
   wise,
+  details,
   stripeReady,
   stripeStarted,
   min,
@@ -42,6 +43,7 @@ export function PayoutMethod({
   current: string | null;
   paypal: string | null;
   wise: string | null;
+  details: string | null;
   stripeReady: boolean;
   stripeStarted: boolean;
   min: string;
@@ -126,14 +128,31 @@ export function PayoutMethod({
             )}
           </div>
         ) : m === "manual" ? (
-          <Button
-            variant="primary"
-            className="self-start"
-            loading={pending}
-            onClick={() => run(() => payoutMethodAction(slug, { method: "manual" }))}
+          <form
+            className="flex flex-col gap-3"
+            action={(f) =>
+              run(() =>
+                payoutMethodAction(slug, { method: "manual", details: String(f.get("details") ?? "") }),
+              )
+            }
           >
-            Use bank transfer
-          </Button>
+            <Field
+              label="Payout details"
+              htmlFor="payout-details"
+              hint="Only the team running this program can see this."
+            >
+              <Textarea
+                id="payout-details"
+                name="details"
+                maxLength={500}
+                defaultValue={details ?? ""}
+                placeholder="Your PayPal email, bank details or UPI ID"
+              />
+            </Field>
+            <Button type="submit" variant="primary" className="self-start" loading={pending}>
+              Save details
+            </Button>
+          </form>
         ) : (
           <form
             className="flex flex-col gap-2 sm:flex-row"

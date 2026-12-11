@@ -50,7 +50,10 @@ export default async function AuditPage({ params }: { params: Promise<{ programI
                   >
                     {a.actorType}
                   </Badge>{" "}
-                  <span className="text-fg">{name ?? ""}</span>
+                  {/* the platform team acts as a user; customers see the team, not a person */}
+                  <span className="text-fg">
+                    {a.action.endsWith("_by_admin") ? "Author Affiliate team" : (name ?? "")}
+                  </span>
                 </td>
                 <td className="px-3 py-2 font-mono text-xs text-fg">{a.action}</td>
                 <td className="px-5 py-2 font-mono text-xs text-subtle">

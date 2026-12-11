@@ -57,6 +57,8 @@ type Q = {
   method: string;
   status: string;
   failureReason: string | null;
+  /** What the partner wrote for a payout by hand: a PayPal email, bank details or a UPI ID. */
+  details?: string | null;
   ready: boolean;
   test?: boolean;
 };
@@ -152,6 +154,12 @@ export function ApprovalQueue({
                   </span>
                 ) : null}
               </div>
+              {r.details ? (
+                <p className="mt-1 text-xs leading-4 break-words whitespace-pre-line text-muted">
+                  <span className="text-subtle">Pay to </span>
+                  {r.details}
+                </p>
+              ) : null}
             </div>
             <span className="hidden sm:inline-flex">
               <StatusBadge status={r.status} />

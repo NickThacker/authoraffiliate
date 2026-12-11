@@ -7,7 +7,7 @@ export const METHOD_SHORT: Record<string, string> = {
   stripe: "Stripe",
   paypal: "PayPal",
   wise: "Wise",
-  manual: "Bank transfer",
+  manual: "By hand",
 };
 
 /** The next payout as a slip: the figure, progress to the minimum in dots, a tear line, then the ledger. */
@@ -79,7 +79,11 @@ export function PayoutSlip({
           ) : (
             <span aria-hidden className={cn("size-1.5 rounded-full", method ? "bg-success" : "bg-warning")} />
           )}
-          {method ? `Paid by ${METHOD_SHORT[method] ?? method}` : "No payout method yet"}
+          {method === "manual"
+            ? "Paid by hand"
+            : method
+              ? `Paid by ${METHOD_SHORT[method] ?? method}`
+              : "No payout method yet"}
         </span>
         {href ? (
           <Link href={href} className="font-medium text-accent-text hover:underline">

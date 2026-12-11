@@ -4,6 +4,7 @@ import { BadgeCheck, Clock, Coins, Download, FileText, Wallet } from "@openpromo
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Metadata } from "next";
 import { PageHeader, Stat } from "@/components/page";
+import { decrypt } from "@/lib/crypto";
 import { formatMoney } from "@/lib/money";
 import { programCtx } from "@/server/context";
 import { db } from "@/server/db";
@@ -29,6 +30,7 @@ export default async function PayoutsPage({ params }: { params: Promise<{ progra
         ready: partner.stripePayoutsEnabled,
         paypal: partner.paypalEmail,
         wise: partner.wiseEmail,
+        details: partner.payoutDetailsEnc,
       })
       .from(payout)
       .innerJoin(partner, eq(partner.id, payout.partnerId))
@@ -138,6 +140,7 @@ export default async function PayoutsPage({ params }: { params: Promise<{ progra
             test: q.po.test,
             status: q.po.status,
             failureReason: q.po.failureReason,
+            details: q.po.method === "manual" && q.details ? decrypt(q.details) : null,
             ready:
               q.po.method === "stripe"
                 ? q.ready

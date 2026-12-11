@@ -9,6 +9,7 @@ import { upgradeRequired } from "@/server/billing-plans";
 import { programCtx, userPrograms } from "@/server/context";
 import { db } from "@/server/db";
 import { DEMO_SLUG, demoOn, isDemoUser } from "@/server/demo";
+import { siteVerified } from "@/server/site-verify";
 import { UpgradeWall } from "./upgrade-wall";
 
 export default async function ProgramLayout({
@@ -57,6 +58,7 @@ export default async function ProgramLayout({
   ]);
   // a failed renewal is easy to miss on the billing page alone: owners see it on every page until it is fixed
   const failed = ws?.status === "past_due" && ctx.role === "owner";
+  const privatePage = !demo && !siteVerified(ctx.program);
   return (
     <AppShell
       program={{
@@ -78,6 +80,20 @@ export default async function ProgramLayout({
             Update your card
           </Link>{" "}
           to keep your plan.
+        </p>
+      ) : null}
+      {ctx.program.hiddenAt ? (
+        <p className="mb-6 rounded-lg border border-border bg-warning-soft px-4 py-3 text-[13px] text-warning">
+          Your program page is closed to the public for now. Write to partners@authoraffiliate.com and we will
+          help.
+        </p>
+      ) : privatePage ? (
+        <p className="mb-6 rounded-lg border border-border bg-warning-soft px-4 py-3 text-[13px] text-warning">
+          Only your team can see your program page for now.{" "}
+          <Link href={`/app/${programId}/settings/branding`} className="font-medium underline">
+            Verify your website
+          </Link>{" "}
+          to open it to partners.
         </p>
       ) : null}
       {wall ? (

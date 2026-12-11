@@ -1,0 +1,1 @@
+ALTER TABLE "program" ADD COLUMN "only_listed_products" boolean DEFAULT false NOT NULL;

@@ -86,4 +86,27 @@ describe("admin", () => {
     const { partners } = await adminWorkspace(f.ws.id);
     expect(partners.find((x) => x.id === p.id)).toMatchObject({ revenue: 10000, earned: 3000 });
   });
+  it("flags an old workspace whose website is not verified, and lists its MCP keys", async () => {
+    const { adminWorkspaces, adminWorkspace, attention } = await admin();
+    const { apiKey, program } = await import("@openpromoter/db");
+    const f = await fixture();
+    await db().update(program).set({ siteVerifiedHost: null }).where(eq(program.id, f.program.id));
+    await db()
+      .update(workspace)
+      .set({ createdAt: new Date(Date.now() - 5 * 86_400_000) })
+      .where(eq(workspace.id, f.ws.id));
+    const [w] = await adminWorkspaces(f.ws.id);
+    expect(attention(w!).map((x) => x.text)).toContain("Website not verified, public pages hidden");
+    await db()
+      .insert(apiKey)
+      .values({
+        id: `key_${Date.now()}`,
+        workspaceId: f.ws.id,
+        name: "Claude",
+        prefix: "op_mcp_abcde",
+        hash: `h_${Date.now()}`,
+        scopes: ["partners:read"],
+      });
+    expect((await adminWorkspace(f.ws.id)).mcp.map((k) => k.name)).toEqual(["Claude"]);
+  });
 });

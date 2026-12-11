@@ -1,4 +1,4 @@
-import { member, program, type Role } from "@openpromoter/db";
+import { member, program, type Role, workspace } from "@openpromoter/db";
 import { and, eq } from "drizzle-orm";
 import { db } from "./db";
 
@@ -28,6 +28,9 @@ const MATRIX: Record<Role, Permission[]> = {
 
 export const can = (role: Role, perm: Permission) => MATRIX[role].includes(perm);
 
+/** The message programCtx watches for to send a suspended workspace to its own page. */
+export const SUSPENDED = "This workspace is on hold";
+
 export class AccessError extends Error {
   constructor(
     message: string,
@@ -49,6 +52,11 @@ export async function membership(userId: string, workspaceId: string) {
 export async function requireWorkspace(userId: string, workspaceId: string, perm: Permission = "read") {
   const m = await membership(userId, workspaceId);
   if (!m) throw new AccessError("Not found", 404);
+  const [ws] = await db()
+    .select({ suspendedAt: workspace.suspendedAt })
+    .from(workspace)
+    .where(eq(workspace.id, workspaceId));
+  if (ws?.suspendedAt) throw new AccessError(SUSPENDED);
   if (!can(m.role, perm)) throw new AccessError(`Your role (${m.role}) cannot do this`);
   return m;
 }

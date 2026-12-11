@@ -2,7 +2,7 @@ import { member, partner, program, workspace } from "@openpromoter/db";
 import { and, asc, eq } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
-import { AccessError, type Permission, requireProgram } from "./access";
+import { AccessError, type Permission, requireProgram, SUSPENDED } from "./access";
 import type { Actor } from "./audit";
 import { getSession } from "./auth";
 import { db } from "./db";
@@ -28,6 +28,7 @@ export const programCtx = cache(async (programId: string, perm: Permission = "re
     return { user: u, program: p, role, workspace: ws!, actor: actorOf(u) };
   } catch (err) {
     if (err instanceof AccessError && err.status === 404) notFound();
+    if (err instanceof AccessError && err.message === SUSPENDED) redirect("/suspended");
     throw err;
   }
 });

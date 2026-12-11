@@ -63,8 +63,8 @@ test.describe
       const link = (await page.locator("span.font-mono", { hasText: "/r/" }).first().textContent())!;
       expect(link).toContain(`/r/${slug}/`);
       await page.goto(`/p/${slug}/portal/payouts`);
-      await page.getByText("Bank transfer (arranged with the team)").click();
-      await page.getByRole("button", { name: "Use bank transfer" }).click();
+      await page.getByText("Paid by the team").click();
+      await page.getByRole("button", { name: "Save details" }).click();
       await expect(page.getByText("Payout method saved")).toBeVisible();
       code = link.split("/").pop()!.trim();
       await ctx.close();
