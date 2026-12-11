@@ -80,7 +80,7 @@ export function SignupForm({
         <Field label="Name" htmlFor="name">
           <Input id="name" name="name" autoComplete="name" required className="h-10" />
         </Field>
-        <Field label="Work email" htmlFor="email">
+        <Field label="Email" htmlFor="email">
           <Input
             id="email"
             name="email"

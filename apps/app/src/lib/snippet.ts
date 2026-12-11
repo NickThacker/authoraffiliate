@@ -4,7 +4,7 @@
  * The served script is MIT licensed (see its banner) so it can run on any site; this file is AGPL.
  */
 export function snippet(base: string): string {
-  return `/*! OpenPromoter op.js | MIT | https://openpromoter.com */
+  return `/*! Author Affiliate op.js | based on OpenPromoter | MIT */
 (function () {
   var s = document.currentScript || document.querySelector('script[data-program]');
   if (!s) return;

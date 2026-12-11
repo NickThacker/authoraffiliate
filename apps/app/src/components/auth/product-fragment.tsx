@@ -1,5 +1,3 @@
-import { Beacon, type BeaconPose } from "@openpromoter/ui";
-
 export type SceneKind = "signin" | "signup";
 
 // ponytail: illustrative figures for the auth panel, not live data
@@ -23,11 +21,10 @@ const STEPS: [string, string, boolean][] = [
 
 const CARD = "rounded-[12px] bg-[#16171a]";
 
-/** A scene from the product on the ink panel, with Beacon standing on the card's top edge. */
-export function AuthScene({ kind, pose }: { kind: SceneKind; pose: BeaconPose }) {
+/** A scene from the product on the ink panel. */
+export function AuthScene({ kind }: { kind: SceneKind }) {
   return (
-    <div className="relative w-full max-w-[420px] pt-14 select-none">
-      <Beacon pose={pose} size={72} light className="absolute top-0 right-8" />
+    <div className="relative w-full max-w-[420px] select-none">
       {kind === "signin" ? <PayoutRun /> : <Setup />}
     </div>
   );
@@ -103,7 +100,7 @@ function Setup() {
         ))}
       </ol>
       <div className="border-t border-white/8 px-5 py-3.5 text-[12px] text-white/55">
-        Runs on your own server. No fees come out of partner payouts.
+        No fees come out of partner payouts.
       </div>
     </div>
   );

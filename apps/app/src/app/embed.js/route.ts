@@ -4,7 +4,7 @@ import { scriptResponse } from "@/server/static-script";
 export const dynamic = "force-dynamic";
 
 /** <openpromoter-dashboard program="slug" token="..."></openpromoter-dashboard> */
-const js = (base: string) => `/*! OpenPromoter embed | MIT */
+const js = (base: string) => `/*! Author Affiliate embed | based on OpenPromoter | MIT */
 (function(){if(customElements.get("openpromoter-dashboard"))return;
 customElements.define("openpromoter-dashboard",class extends HTMLElement{connectedCallback(){var f=document.createElement("iframe");
 f.src=${JSON.stringify(base)}+"/embed/"+encodeURIComponent(this.getAttribute("program")||"")+"?token="+encodeURIComponent(this.getAttribute("token")||"");

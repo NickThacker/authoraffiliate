@@ -17,7 +17,6 @@ import {
 } from "@openpromoter/ui";
 import {
   Banknote,
-  BookOpen,
   Bot,
   ChartLine,
   Check,
@@ -50,7 +49,6 @@ import { useEffect, useState } from "react";
 import { LogoMark } from "@/components/logo";
 import { useTheme } from "@/components/theme";
 import { authClient } from "@/lib/auth-client";
-import { PRODUCT } from "@/lib/config";
 import { t } from "@/lib/i18n";
 import { CommandPalette } from "./command-palette";
 
@@ -335,11 +333,6 @@ export function AppShell({ program, programs, user, role, counts, children }: Sh
           <NavLink
             item={{ href: `${base}/settings`, label: t("nav.settings"), icon: Settings2 }}
             active={pathname.startsWith(`${base}/settings`)}
-            collapsed={collapsed}
-          />
-          <NavLink
-            item={{ href: PRODUCT.docs, label: t("nav.docs"), icon: BookOpen }}
-            active={false}
             collapsed={collapsed}
           />
           <div className="mt-2">

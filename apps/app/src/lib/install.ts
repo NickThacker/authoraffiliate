@@ -25,8 +25,6 @@ await trackSignup(op, { programId: "${programId}", email: user.email, cookieHead
    client_reference_id: <value of window.openpromoter.clickId sent from the browser>
    and subscription_data.metadata.op_click with the same value.${couponId ? ` For a visitor who arrived through a partner (a click id is present), also add discounts: [{ coupon: "${couponId}" }] and leave out allow_promotion_codes.` : ""} If the app uses Stripe Payment Links or the Pricing Table, nothing else is needed for tracking: op.js adds client_reference_id automatically.${couponId ? " Payment Links and the Pricing Table don't apply the coupon. Use a Checkout Session for the discount." : ""}
 4. Do not change prices, plans or any other billing logic.
-5. Afterwards, load the site once so Author Affiliate can verify the install.
-
-Docs: https://openpromoter.com/docs/tracking`;
+5. Afterwards, load the site once so Author Affiliate can verify the install.`;
   return { script, checkout, npm, prompt };
 }

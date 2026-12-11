@@ -20,7 +20,6 @@ const en = {
   "nav.fraud": "Fraud",
   "nav.ask": "Ask AI",
   "nav.settings": "Settings",
-  "nav.docs": "Docs",
   "nav.more": "More",
   "shell.search": "Search or jump…",
   "shell.signOut": "Sign out",
