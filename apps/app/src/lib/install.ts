@@ -16,7 +16,7 @@ const op = new OpenPromoter({ apiKey: process.env.OPENPROMOTER_API_KEY, baseUrl:
 
 // after signup, before payment (it never throws):
 await trackSignup(op, { programId: "${programId}", email: user.email, cookieHeader: req.headers.get("cookie") });`;
-  const prompt = `Add the Author Affiliate program to this app. It runs on OpenPromoter, so the script and package are named openpromoter.
+  const prompt = `Add the Author Affiliate program to this app. The tracking script and npm package are named openpromoter.
 
 1. Add this script tag to the <head> of every marketing and app page:
    ${script}

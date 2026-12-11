@@ -8,7 +8,7 @@ export * from "./client";
 export * from "./mascot";
 
 import { buttonVariants, cn, fieldClass } from "./base";
-import { Beacon, type BeaconPose } from "./mascot";
+import type { BeaconPose } from "./mascot";
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
@@ -401,7 +401,7 @@ export function EmptyState({
   className,
 }: {
   icon: LucideIcon;
-  /** Shows Beacon instead of the icon. Dashboard only, never in the partner portal. */
+  /** Upstream showed the Beacon mascot here. Author Affiliate always shows the icon; kept for upstream merges. */
   mascot?: BeaconPose;
   title: string;
   description?: React.ReactNode;
@@ -410,11 +410,7 @@ export function EmptyState({
 }) {
   return (
     <div className={cn("flex flex-col items-center justify-center px-6 py-14 text-center", className)}>
-      {mascot ? (
-        <Beacon pose={mascot} size={72} className="mb-3" />
-      ) : (
-        <Icon className="mb-3 size-6 text-subtle" aria-hidden />
-      )}
+      <Icon className="mb-3 size-6 text-subtle" aria-hidden />
       <h3 className="text-[15px] font-medium tracking-[-0.01em] text-fg">{title}</h3>
       {description ? <p className="mt-1 max-w-[56ch] text-[13px] text-muted">{description}</p> : null}
       {action ? <div className="mt-5">{action}</div> : null}

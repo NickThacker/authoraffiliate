@@ -1,11 +1,11 @@
 "use client";
 
-import { Beacon, type BeaconPose } from "@openpromoter/ui";
+import type { BeaconPose } from "@openpromoter/ui";
 import { toast } from "sonner";
 
-/** A success toast with Beacon. Only for the few friendly moments: payouts sent, invites, setup steps. */
-export const mascotToast = (message: string, pose: BeaconPose) =>
-  toast.success(message, {
-    icon: <Beacon pose={pose} size={32} />,
-    classNames: { icon: "op-mascot-icon !m-0 !mr-1 !size-8" },
-  });
+/**
+ * A success toast for the few friendly moments (payouts sent, invites, setup steps). Author Affiliate
+ * dropped the inherited Beacon mascot, so this is a plain success toast; `pose` is kept so call sites
+ * match upstream.
+ */
+export const mascotToast = (message: string, _pose: BeaconPose) => toast.success(message);

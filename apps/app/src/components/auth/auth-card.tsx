@@ -62,7 +62,7 @@ export function AuthCard({
           ) : null}
         </div>
         <div className="flex items-center gap-4 text-xs text-subtle">
-          <span>Open source under AGPL-3.0 · based on {PRODUCT.upstream.name}</span>
+          <span>Open source under AGPL-3.0</span>
           <a href={`mailto:${PRODUCT.supportEmail}`} className="-my-2 ml-auto py-2 hover:text-fg">
             Help
           </a>

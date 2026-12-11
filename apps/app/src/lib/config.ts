@@ -8,6 +8,4 @@ export const PRODUCT = {
   mcpPackage: "openpromoter-mcp",
   tagline: "Affiliate programs for author tools",
   supportEmail: "partners@authoraffiliate.com",
-  /** AGPL-3.0 fork credit, shown as plain text (no link). */
-  upstream: { name: "OpenPromoter" },
 } as const;
