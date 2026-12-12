@@ -1,6 +1,7 @@
 import {
   agentAction,
   apiKey,
+  billingCustomer,
   campaign,
   commission,
   eventLog,
@@ -16,6 +17,7 @@ import {
 import { and, asc, desc, eq, gt, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { sha256 } from "@/lib/crypto";
+import { createId } from "@/lib/id";
 import type { ApiScope } from "@/lib/scopes";
 import { HTTP_URL } from "@/lib/url";
 import { can } from "./access";
@@ -177,6 +179,34 @@ export interface Route {
     input: { params: Record<string, string>; query: any; body: any },
   ) => Promise<unknown>;
 }
+
+const customersBody = z.object({
+  programId: z.string(),
+  source: z
+    .string()
+    .regex(/^[a-z][a-z0-9_]{1,30}$/)
+    .default("api")
+    .describe("Where the customers come from, for example woocommerce"),
+  customers: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(120).describe("Your id for this customer (an email works for guests)"),
+        email: z.email().nullish(),
+        name: z.string().max(200).nullish(),
+        lifetimeValue: z
+          .number()
+          .int()
+          .nonnegative()
+          .max(2_147_483_647)
+          .describe("Total paid so far in minor units excluding tax"),
+        currency: z.string().length(3),
+        activeSubscription: z.boolean().default(false),
+        customerSince: z.iso.datetime().nullish(),
+      }),
+    )
+    .min(1)
+    .max(500),
+});
 
 const conversionBody = z.object({
   programId: z.string(),
@@ -508,6 +538,45 @@ export const ROUTES: Route[] = [
         ],
       });
       return { duplicate: res.duplicate, effects: res.effects };
+    },
+  },
+  {
+    method: "POST",
+    path: "/customers",
+    scope: "tracking:write",
+    tag: "Tracking",
+    summary:
+      "Add or update customers from a store without a built-in integration, so the recruiter can invite them. Up to 500 per call.",
+    body: customersBody,
+    handler: async (ctx, { body }) => {
+      await programFor(ctx, body.programId);
+      let upserted = 0;
+      for (const c of body.customers) {
+        const values = {
+          email: c.email?.toLowerCase() ?? null,
+          name: c.name ?? null,
+          lifetimeValue: c.lifetimeValue,
+          currency: c.currency.toLowerCase(),
+          activeSubscription: c.activeSubscription,
+          customerSince: c.customerSince ? new Date(c.customerSince) : null,
+        };
+        await db()
+          .insert(billingCustomer)
+          .values({
+            id: createId("bcu"),
+            workspaceId: ctx.workspaceId,
+            provider: body.source,
+            // prefixed so a store's ids never collide with Stripe's cus_ ids in the same workspace
+            externalId: `${body.source}:${c.id}`,
+            ...values,
+          })
+          .onConflictDoUpdate({
+            target: [billingCustomer.workspaceId, billingCustomer.externalId],
+            set: values,
+          });
+        upserted++;
+      }
+      return { upserted };
     },
   },
   {
